@@ -1,0 +1,20 @@
+{
+  "name": "semob-db-importador",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Importa os relat\u00f3rios Smart Report (HTML) da SEMOB para o MongoDB Atlas",
+  "scripts": {
+    "importar": "node src/importar.mjs",
+    "simular": "node src/importar.mjs --dry-run",
+    "indices": "node src/indices.mjs",
+    "usuario": "node src/criar-usuario.mjs"
+  },
+  "dependencies": {
+    "mongodb": "^6.10.0",
+    "bcryptjs": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}
