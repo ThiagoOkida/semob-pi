@@ -14,7 +14,8 @@ class DayPoint {
 class ReceitaDia {
   const ReceitaDia(this.date, this.catraca, this.antecipada);
   final DateTime date;
-  final double catraca, antecipada; 
+  final double catraca, antecipada;
+}
 
 class LinhaKm {
   const LinhaKm(this.code, this.nome, this.viagens, this.km);

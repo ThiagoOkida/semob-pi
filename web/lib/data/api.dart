@@ -48,7 +48,7 @@ class Api {
       return 'Não foi possível falar com o servidor. Confira se a API está ligada.';
     }
   }
-[ApiErro].
+
   static Future<Map<String, dynamic>> obter(String caminho) => _chamar('GET', caminho);
 
   static Future<Map<String, dynamic>> enviarJson(String metodo, String caminho, Map<String, dynamic> corpo) =>
