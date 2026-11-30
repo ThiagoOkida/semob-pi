@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 
-/// Gráficos desenhados com CustomPaint (sem pacotes externos).
-
 class Series {
   const Series(this.values, this.color, {this.fill = false});
   final List<double> values;
@@ -16,7 +14,7 @@ class BarGroup {
   const BarGroup(this.label, this.values, {this.color});
   final String label;
   final List<double> values;
-  final Color? color; // cor única (sobrepõe a paleta)
+  final Color? color;
 }
 
 const _tvText = Color(0xFF9FB0D9);

@@ -1,4 +1,3 @@
-/// Formatação no padrão brasileiro (sem depender do pacote intl).
 String fmtInt(num v) {
   final neg = v < 0;
   final s = v.abs().round().toString();

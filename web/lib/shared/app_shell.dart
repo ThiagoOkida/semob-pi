@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import '../core/filtro.dart';
+import '../core/format.dart';
+import '../core/sessao.dart';
 import '../core/theme.dart';
+import '../data/repositorio.dart';
 
 class NavItem {
   const NavItem(this.route, this.label, this.icon);
@@ -18,23 +22,29 @@ const navItems = [
   NavItem('/usuarios', 'Usuários', Icons.manage_accounts_outlined),
 ];
 
-const kDadosAte = 'Dados até 14/09/2026';
+String _iniciais(String email) {
+  final local = email.split('@').first;
+  final partes = local.split(RegExp(r'[._-]+')).where((p) => p.isNotEmpty).toList();
+  if (partes.length >= 2) return (partes[0][0] + partes[1][0]).toUpperCase();
+  if (local.length >= 2) return local.substring(0, 2).toUpperCase();
+  return local.toUpperCase();
+}
 
-/// Moldura comum às telas: menu lateral no desktop, gaveta no celular/tablet.
 class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.route, required this.title, required this.child, this.actions = const []});
+  const AppShell({super.key, required this.route, required this.title, required this.child, this.actions = const [], this.dataSelecionavel = true});
   final String route, title;
+  final bool dataSelecionavel;
   final Widget child;
   final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= Bp.desktop;
-    final body = _Body(title: title, wide: wide, actions: actions, child: child);
+    final body = _Body(route: route, title: title, wide: wide, actions: actions, selecionavel: dataSelecionavel, child: child);
     if (wide) {
       return Scaffold(
         backgroundColor: AppColors.bg,
-        body: Row(children: [
+        body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(width: 248, child: _Sidebar(route: route, inDrawer: false)),
           Expanded(child: body),
         ]),
@@ -64,8 +74,9 @@ class AppShell extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.title, required this.wide, required this.actions, required this.child});
-  final String title;
+  const _Body({required this.route, required this.title, required this.wide, required this.actions, required this.selecionavel, required this.child});
+  final String route, title;
+  final bool selecionavel;
   final bool wide;
   final List<Widget> actions;
   final Widget child;
@@ -75,9 +86,10 @@ class _Body extends StatelessWidget {
     final pad = wide ? 28.0 : 16.0;
     return SingleChildScrollView(
       padding: EdgeInsets.all(pad),
-      child: Center(
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
+          constraints: const BoxConstraints(maxWidth: 1560),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -89,19 +101,7 @@ class _Body extends StatelessWidget {
                   if (wide)
                     Text(title,
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.line),
-                    ),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.event_available_outlined, size: 15, color: AppColors.muted),
-                      SizedBox(width: 6),
-                      Text(kDadosAte, style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
+                  _ChipData(route: route, selecionavel: selecionavel),
                   ...actions,
                 ],
               ),
@@ -147,7 +147,7 @@ class _Sidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-                  for (final it in navItems)
+                  for (final it in navItems.where((i) => i.route != '/usuarios' || Sessao.ehAdmin))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Material(
@@ -198,28 +198,102 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 12, 10, 14),
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x33FFFFFF)))),
               child: Row(children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 17,
                   backgroundColor: Colors.white,
-                  child: Text('MP', style: TextStyle(color: AppColors.sidebar, fontWeight: FontWeight.w800, fontSize: 12)),
+                  child: Text(_iniciais(Sessao.email),
+                      style: const TextStyle(color: AppColors.sidebar, fontWeight: FontWeight.w800, fontSize: 12)),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Marcelo Pante', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text('Administrador', style: TextStyle(color: Color(0xFFC9D4F0), fontSize: 11.5)),
+                    Text(Sessao.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                    Text(Sessao.perfilRotulo, style: const TextStyle(color: Color(0xFFC9D4F0), fontSize: 11.5)),
                   ]),
                 ),
                 IconButton(
                   tooltip: 'Sair',
                   icon: const Icon(Icons.logout, color: Colors.white, size: 19),
-                  onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false),
+                  onPressed: () {
+                    Sessao.encerrar();
+                    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+                  },
                 ),
               ]),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ChipData extends StatelessWidget {
+  const _ChipData({required this.route, required this.selecionavel});
+  final String route;
+  final bool selecionavel;
+
+  Future<void> _escolher(BuildContext context) async {
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final lim = await Repositorio.limitesDatas();
+      final atual = Filtro.ate ?? lim.max;
+      final inicial = atual.isAfter(lim.max) ? lim.max : (atual.isBefore(lim.min) ? lim.min : atual);
+      if (!context.mounted) return;
+      final r = await showDatePicker(
+        context: context,
+        initialDate: inicial,
+        firstDate: lim.min,
+        lastDate: lim.max,
+        helpText: 'Ver dados até',
+        confirmText: 'Aplicar',
+        cancelText: 'Cancelar',
+      );
+      if (r == null) return;
+      final novo = DateTime(r.year, r.month, r.day);
+      final igualMax = novo == lim.max;
+      if ((Filtro.ate == null && igualMax) || novo == Filtro.ate) return;
+      Filtro.ate = igualMax ? null : novo;
+      nav.pushReplacementNamed(route);
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Não foi possível carregar as datas disponíveis.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: selecionavel ? AppColors.sidebar : AppColors.line),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.event_available_outlined, size: 15, color: AppColors.muted),
+        const SizedBox(width: 6),
+        FutureBuilder<({DateTime min, DateTime max})>(
+          future: Repositorio.limitesDatas(),
+          builder: (_, snap) {
+            final d = Filtro.ate ?? snap.data?.max;
+            return Text(d == null ? 'Dados até …' : 'Dados até ${fmtDate(d)}',
+                style: const TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600));
+          },
+        ),
+        if (selecionavel) ...[
+          const SizedBox(width: 4),
+          const Icon(Icons.arrow_drop_down, size: 18, color: AppColors.sidebar),
+        ],
+      ]),
+    );
+    if (!selecionavel) return chip;
+    return Tooltip(
+      message: 'Escolher a data dos dados',
+      child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => _escolher(context), child: chip),
     );
   }
 }

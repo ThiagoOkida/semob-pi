@@ -1,9 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
-import '../data/mock.dart';
-
-/// Blocos reutilizáveis de interface.
+import '../data/modelos.dart';
 
 class Box extends StatelessWidget {
   const Box({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
@@ -68,7 +66,7 @@ class SectionBox extends StatelessWidget {
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.kind = 'neutral'});
   final String text;
-  final String kind; // ok | warn | bad | neutral
+  final String kind;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +137,6 @@ class KpiCard extends StatelessWidget {
   }
 }
 
-/// Grade de KPIs que se ajusta à largura disponível.
 class KpiGrid extends StatelessWidget {
   const KpiGrid(this.items, {super.key, this.minWidth = 210});
   final List<Kpi> items;
@@ -161,7 +158,6 @@ class KpiGrid extends StatelessWidget {
   }
 }
 
-/// Colunas lado a lado no desktop, empilhadas no celular/tablet.
 class Cols extends StatelessWidget {
   const Cols({super.key, required this.children, this.flex});
   final List<Widget> children;
@@ -228,7 +224,6 @@ Widget cellText(String s, {bool bold = false, Color? color, double size = 13.5})
       ),
     );
 
-/// Tabela simples; rola na horizontal quando a tela é estreita.
 class DataTbl extends StatelessWidget {
   const DataTbl({
     super.key,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Cores estimadas dos prints. Ajustar com os hex do Inspect do Figma.
 class AppColors {
   static const sidebar = Color(0xFF27468F);
   static const bg = Color(0xFFF5F6FA);
@@ -22,7 +21,6 @@ class AppColors {
   static const tvLine = Color(0xFF2A3A6B);
 }
 
-/// Larguras de corte do layout responsivo.
 class Bp {
   static const tablet = 700.0;
   static const desktop = 1100.0;

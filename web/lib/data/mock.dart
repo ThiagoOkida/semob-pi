@@ -1,10 +1,6 @@
 import 'dart:math';
 import '../core/format.dart';
 
-/// Dados de exemplo no mesmo formato dos relatórios da operadora.
-/// Quando o back-end existir, este arquivo é substituído por um repositório
-/// que lê da API; as telas continuam iguais.
-
 class Kpi {
   const Kpi(this.label, this.value, this.sub, {this.unit, this.of, this.conferido = true});
   final String label, value, sub;
@@ -21,7 +17,7 @@ class _Rng {
   }
 }
 
-// ---------------- Visão geral ----------------
+//  Visão geral
 const kpisVisaoGeral = [
   Kpi('Quilometragem produtiva', '60.039,6', '+7,7% sobre 01 a 07/09', unit: 'km'),
   Kpi('Viagens realizadas', '8.029', '99,9% do programado', of: 'de 8.034'),
@@ -38,11 +34,11 @@ const regrasResumo = [
   'Uso de créditos e tarifa',
 ];
 
-// ---------------- Demanda ----------------
+//  Demanda
 class DayPoint {
   const DayPoint(this.date, this.total, this.free, this.paid);
   final DateTime date;
-  final double total, free, paid; // em milhares
+  final double total, free, paid;
 }
 
 List<DayPoint> _buildDemanda() {
@@ -79,11 +75,11 @@ const compararQuintas = [
   ('10/09', 39479),
 ];
 
-// ---------------- Receita ----------------
+//  Receita
 class ReceitaDia {
   const ReceitaDia(this.date, this.catraca, this.antecipada);
   final DateTime date;
-  final double catraca, antecipada; // em milhares de reais
+  final double catraca, antecipada;
 }
 
 List<ReceitaDia> _buildReceita() {
@@ -115,7 +111,6 @@ List<double> _interp(List<double> pts, int n) {
   });
 }
 
-/// Crédito circulante de 15/07 a 14/09, em milhares de reais.
 final List<double> creditoCirculante = _interp(
   [10, 20, 130, 270, 330, 480, 490, 520, 510, 500, 485, 520, 560, 550, 780, 830, 830, 820, 800, 790],
   62,
@@ -128,7 +123,7 @@ const kpisReceita = [
   Kpi('Crédito circulante', 'R\$ 794.090', 'Cerca de 70,9 dias de uso', conferido: false),
 ];
 
-// ---------------- Quilometragem ----------------
+//  Quilometragem
 class LinhaKm {
   const LinhaKm(this.code, this.nome, this.viagens, this.km);
   final String code, nome;
@@ -155,7 +150,7 @@ const kpisKm = [
   Kpi('Km médio por viagem', '7,48', 'Todas as linhas', unit: 'km', conferido: false),
 ];
 
-// ---------------- Ocorrências ----------------
+//  Ocorrências
 class Ocorrencia {
   const Ocorrencia(this.data, this.linha, this.nome, this.situacao, this.horario);
   final String data, linha, nome, situacao, horario;
@@ -173,7 +168,7 @@ const ocorrencias = [
   Ocorrencia('02/09/2026', '07', 'Boa Vista / Estação', 'Não realizada', '14:20'),
 ];
 
-// ---------------- Conferência ----------------
+//  Conferência
 class Regra {
   const Regra(this.titulo, this.detalhe, {this.pendente = false});
   final String titulo, detalhe;
@@ -189,11 +184,11 @@ const regrasConferencia = [
   Regra('Dias com operação e passageiros registrados', 'Faltam passageiros de 01 a 14/07', pendente: true),
 ];
 
-// ---------------- Importações ----------------
+//  Importações
 class ImportacaoItem {
   ImportacaoItem(this.arquivo, this.tipo, this.periodo, this.registros, this.situacao, [this.por]);
   final String arquivo, tipo, periodo, registros;
-  String situacao; // Pendente | Aprovada | Rejeitada
+  String situacao;
   String? por;
 }
 
@@ -207,7 +202,7 @@ List<ImportacaoItem> importacoesIniciais() => [
       ImportacaoItem('Mensal_FCV_202608.html', 'Cumprimento', '01 a 31/08/2026', '93', 'Aprovada', 'M. Pante'),
     ];
 
-// ---------------- Usuários ----------------
+//  Usuários
 class Usuario {
   Usuario(this.nome, this.email, this.perfil, this.ativo);
   final String nome, email, perfil;
@@ -220,10 +215,10 @@ List<Usuario> usuariosIniciais() => [
       Usuario('Gabinete do secretário', 'gabinete@semob.exemplo', 'Usuário', false),
     ];
 
-// ---------------- Modo TV ----------------
+//  Modo TV
 class TvCard {
   const TvCard(this.label, this.value, this.sub, [this.kind = 'neutral']);
-  final String label, value, sub, kind; // kind: ok | warn | bad | neutral
+  final String label, value, sub, kind; 
 }
 
 class TvAlert {
