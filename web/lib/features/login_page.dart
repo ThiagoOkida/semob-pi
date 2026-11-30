@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../data/api.dart';
 
 const _breakpoint = 900.0;
 
@@ -141,6 +142,7 @@ class _LoginCardState extends State<_LoginCard> {
   final _senha = TextEditingController();
   bool _esconder = true;
   bool _carregando = false;
+  String? _erro;
 
   @override
   void dispose() {
@@ -151,11 +153,17 @@ class _LoginCardState extends State<_LoginCard> {
 
   Future<void> _entrar() async {
     if (!_form.currentState!.validate()) return;
-    setState(() => _carregando = true);
-    await Future.delayed(const Duration(milliseconds: 600)); // trocar pela chamada à API
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    final erro = await Api.login(_email.text.trim(), _senha.text);
     if (!mounted) return;
-    setState(() => _carregando = false);
-    Navigator.of(context).pushReplacementNamed('/visao-geral');
+    setState(() {
+      _carregando = false;
+      _erro = erro;
+    });
+    if (erro == null) Navigator.of(context).pushReplacementNamed('/visao-geral');
   }
 
   @override
@@ -219,6 +227,10 @@ class _LoginCardState extends State<_LoginCard> {
             child: const Text('Esqueci minha senha', style: TextStyle(fontSize: 15)),
           ),
           const SizedBox(height: 16),
+          if (_erro != null) ...[
+            Text(_erro!, style: const TextStyle(color: Color(0xFFB3261E), fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+          ],
           SizedBox(
             width: double.infinity,
             height: 48,

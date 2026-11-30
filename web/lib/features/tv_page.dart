@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
-import '../data/mock.dart';
+import '../core/sessao.dart';
+import '../data/api.dart';
+import '../data/modelos.dart' show TvCard;
+import '../data/repositorio.dart';
 import '../shared/charts.dart';
 
-/// Modo TV: tela escura, números grandes, troca de painel a cada 25 s.
-/// Esc sai. Setas trocam de painel. Use F11 para tela cheia no navegador.
 class TvPage extends StatefulWidget {
   const TvPage({super.key});
 
@@ -21,22 +22,53 @@ class _TvPageState extends State<TvPage> {
   int _left = _intervalo;
   DateTime _now = DateTime.now();
   Timer? _timer;
+  TvDados? _dados;
+  String? _erro;
+  int _desdeAtualizacao = 0;
+
+  Future<void> _carregar() async {
+    try {
+      final d = await Repositorio.tv();
+      if (!mounted) return;
+      setState(() {
+        _dados = d;
+        _erro = null;
+        if (_i >= d.paineis.length) _i = 0;
+      });
+    } on ApiErro catch (e) {
+      if (!mounted) return;
+      if (e.sessaoExpirada) {
+        Sessao.encerrar();
+        Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+        return;
+      }
+      if (_dados == null) setState(() => _erro = e.mensagem);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _carregar();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
         _now = DateTime.now();
+        if (_dados == null) return;
         _left--;
         if (_left <= 0) _ir(_i + 1);
       });
+      _desdeAtualizacao++;
+      if (_desdeAtualizacao >= 300) {
+        _desdeAtualizacao = 0;
+        _carregar();
+      }
     });
   }
 
   void _ir(int n) {
-    _i = (n % tvSlides.length + tvSlides.length) % tvSlides.length;
+    final total = _dados?.paineis.length ?? 1;
+    _i = (n % total + total) % total;
     _left = _intervalo;
   }
 
@@ -61,8 +93,10 @@ class _TvPageState extends State<TvPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = tvSlides[_i];
     final width = MediaQuery.sizeOf(context).width;
+    final dados = _dados;
+    if (dados == null) return _carregando(width);
+    final s = dados.paineis[_i];
     final k = (width / 1600).clamp(0.5, 1.6).toDouble();
     final wide = width >= 900;
     return Focus(
@@ -91,9 +125,9 @@ class _TvPageState extends State<TvPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _header(s, k),
+                _header(s, k, dados.dadosAte),
                 SizedBox(height: 16 * k),
-                _tabs(k),
+                _tabs(k, dados.paineis),
                 SizedBox(height: 20 * k),
                 if (wide) ...[
                   _cards(s, k, true),
@@ -117,7 +151,34 @@ class _TvPageState extends State<TvPage> {
     );
   }
 
-  Widget _header(TvSlide s, double k) {
+  Widget _carregando(double width) {
+    return Scaffold(
+      backgroundColor: AppColors.tvBg,
+      body: Center(
+        child: _erro == null
+            ? const CircularProgressIndicator(color: Colors.white)
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(_erro!, style: const TextStyle(color: Colors.white, fontSize: 18)),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: () {
+                    setState(() => _erro = null);
+                    _carregar();
+                  },
+                  child: const Text('Tentar de novo'),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('Sair do Modo TV'),
+                ),
+              ]),
+      ),
+    );
+  }
+
+  Widget _header(TvPainel s, double k, String dadosAte) {
     final hora = '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +193,7 @@ class _TvPageState extends State<TvPage> {
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(hora, style: TextStyle(color: Colors.white, fontSize: 34 * k, fontWeight: FontWeight.w800)),
-          Text('${fmtDate(_now)} · $kDadosAteTv',
+          Text('${fmtDate(_now)} · Dados até $dadosAte',
               style: TextStyle(color: const Color(0xFF9FB0D9), fontSize: 13 * k)),
         ]),
         SizedBox(width: 14 * k),
@@ -145,17 +206,17 @@ class _TvPageState extends State<TvPage> {
     );
   }
 
-  Widget _tabs(double k) {
+  Widget _tabs(double k, List<TvPainel> paineis) {
     return Row(
       children: [
-        for (var i = 0; i < tvSlides.length; i++)
+        for (var i = 0; i < paineis.length; i++)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(right: i == tvSlides.length - 1 ? 0 : 10 * k),
+              padding: EdgeInsets.only(right: i == paineis.length - 1 ? 0 : 10 * k),
               child: InkWell(
                 onTap: () => setState(() => _ir(i)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tvSlides[i].nome,
+                  Text(paineis[i].nome,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: i == _i ? Colors.white : const Color(0xFF6F82B5),
@@ -179,7 +240,7 @@ class _TvPageState extends State<TvPage> {
     );
   }
 
-  Widget _cards(TvSlide s, double k, bool wide) {
+  Widget _cards(TvPainel s, double k, bool wide) {
     Widget card(TvCard c) => Container(
           padding: EdgeInsets.all(18 * k),
           decoration: BoxDecoration(
@@ -218,10 +279,21 @@ class _TvPageState extends State<TvPage> {
     });
   }
 
-  Widget _lower(TvSlide s, double k, bool wide) {
-    final labels = [
-      for (var i = 0; i < 42; i++) fmtDay(DateTime(2026, 8, 4 + i)),
-    ];
+  Widget _lower(TvPainel s, double k, bool wide) {
+    final temGrafico = s.valores.length >= 2;
+    Widget grafico(double altura) => temGrafico
+        ? LineChart(
+            dark: true,
+            height: altura,
+            series: [Series(s.valores, const Color(0xFF7FA8FF), fill: true)],
+            xLabels: s.rotulos,
+          )
+        : SizedBox(
+            height: altura,
+            child: const Center(
+              child: Text('Sem dados suficientes para o gráfico', style: TextStyle(color: Color(0xFF9FB0D9))),
+            ),
+          );
     final chart = Container(
       padding: EdgeInsets.all(18 * k),
       decoration: BoxDecoration(
@@ -237,21 +309,11 @@ class _TvPageState extends State<TvPage> {
         if (wide)
           Expanded(
             child: LayoutBuilder(builder: (context, c) {
-              return LineChart(
-                dark: true,
-                height: c.maxHeight,
-                series: [Series(tvSerie(s.seed, s.base), const Color(0xFF7FA8FF), fill: true)],
-                xLabels: labels,
-              );
+              return grafico(c.maxHeight);
             }),
           )
         else
-          LineChart(
-            dark: true,
-            height: 240,
-            series: [Series(tvSerie(s.seed, s.base), const Color(0xFF7FA8FF), fill: true)],
-            xLabels: labels,
-          ),
+          grafico(240),
       ]),
     );
     final alertas = Container(
@@ -293,4 +355,3 @@ class _TvPageState extends State<TvPage> {
   }
 }
 
-const kDadosAteTv = 'Dados até 14/09/2026';

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../core/sessao.dart';
 import '../core/theme.dart';
-import '../data/mock.dart';
+import '../data/api.dart';
+import '../data/repositorio.dart';
 import '../shared/app_shell.dart';
+import '../shared/carregar.dart';
 import '../shared/ui.dart';
 
 class UsuariosPage extends StatefulWidget {
@@ -12,13 +15,33 @@ class UsuariosPage extends StatefulWidget {
 }
 
 class _UsuariosPageState extends State<UsuariosPage> {
-  final List<Usuario> _lista = usuariosIniciais();
+  int _versao = 0;
+
+  void _recarregar() => setState(() => _versao++);
+
+  void _aviso(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  Future<void> _alternar(UsuarioApi u) async {
+    try {
+      await Repositorio.definirAtivo(u.id, !u.ativo);
+      _recarregar();
+    } on ApiErro catch (e) {
+      _aviso(e.mensagem);
+    }
+  }
 
   Future<void> _novo() async {
     final nome = TextEditingController();
     final email = TextEditingController();
+    final senha = TextEditingController();
     var admin = false;
-    final criado = await showDialog<bool>(
+    String? erro;
+    var enviando = false;
+
+    await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
@@ -28,35 +51,72 @@ class _UsuariosPageState extends State<UsuariosPage> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: nome, decoration: const InputDecoration(labelText: 'Nome')),
               const SizedBox(height: 12),
-              TextField(controller: email, decoration: const InputDecoration(labelText: 'E-mail')),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'E-mail (será o login)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: senha,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Senha inicial (mínimo 10 caracteres)'),
+              ),
               const SizedBox(height: 14),
               Row(children: [
-                ChoiceChip(label: const Text('Usuário'), selected: !admin, onSelected: (_) => setD(() => admin = false)),
+                ChoiceChip(label: const Text('Funcionário'), selected: !admin, onSelected: (_) => setD(() => admin = false)),
                 const SizedBox(width: 8),
                 ChoiceChip(label: const Text('Administrador'), selected: admin, onSelected: (_) => setD(() => admin = true)),
               ]),
+              if (erro != null) ...[
+                const SizedBox(height: 12),
+                Text(erro!, style: const TextStyle(color: AppColors.bad, fontSize: 13)),
+              ],
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Criar')),
+            TextButton(onPressed: enviando ? null : () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: enviando
+                  ? null
+                  : () async {
+                      setD(() {
+                        enviando = true;
+                        erro = null;
+                      });
+                      try {
+                        await Repositorio.criarUsuario(
+                          nome: nome.text.trim(),
+                          email: email.text.trim(),
+                          senha: senha.text,
+                          perfil: admin ? 'admin' : 'funcionario',
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        _aviso('Usuário criado.');
+                        _recarregar();
+                      } on ApiErro catch (e) {
+                        setD(() {
+                          enviando = false;
+                          erro = e.mensagem;
+                        });
+                      }
+                    },
+              child: Text(enviando ? 'Criando...' : 'Criar'),
+            ),
           ],
         ),
       ),
     );
-    final n = nome.text.trim();
-    final e = email.text.trim();
     nome.dispose();
     email.dispose();
-    if (criado == true && n.isNotEmpty && e.isNotEmpty) {
-      setState(() => _lista.add(Usuario(n, e, admin ? 'Administrador' : 'Usuário', true)));
-    }
+    senha.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return AppShell(
       route: '/usuarios',
+      dataSelecionavel: false,
       title: 'Usuários',
       actions: [
         FilledButton.icon(
@@ -65,22 +125,33 @@ class _UsuariosPageState extends State<UsuariosPage> {
           label: const Text('Novo usuário'),
         ),
       ],
-      child: SectionBox(
-        title: 'Acesso ao painel',
-        subtitle: 'Somente administradores veem esta tela. A regra é validada também no servidor.',
-        child: DataTbl(
-          minWidth: 680,
-          headers: const ['Nome', 'E-mail', 'Perfil', 'Situação'],
-          flex: const [4, 5, 3, 3],
-          rows: [
-            for (final u in _lista)
-              [
-                cellText(u.nome, bold: true),
-                cellText(u.email, color: AppColors.muted),
-                Tag(u.perfil, kind: u.perfil == 'Administrador' ? 'ok' : 'neutral'),
-                Tag(u.ativo ? 'Ativo' : 'Desativado', kind: u.ativo ? 'ok' : 'bad'),
-              ],
-          ],
+      child: Carregar<List<UsuarioApi>>(
+        key: ValueKey(_versao),
+        carregar: Repositorio.usuarios,
+        builder: (context, lista) => SectionBox(
+          title: 'Acesso ao painel',
+          subtitle: 'Somente administradores veem esta tela. A regra é validada também no servidor.',
+          child: DataTbl(
+            minWidth: 760,
+            headers: const ['Nome', 'E-mail', 'Perfil', 'Situação', 'Ação'],
+            flex: const [4, 5, 3, 2, 3],
+            rows: [
+              for (final u in lista)
+                [
+                  cellText(u.nome, bold: true),
+                  cellText(u.email, color: AppColors.muted),
+                  Tag(u.perfilRotulo, kind: u.ehAdmin ? 'ok' : 'neutral'),
+                  Tag(u.ativo ? 'Ativo' : 'Desativado', kind: u.ativo ? 'ok' : 'bad'),
+                  u.email == Sessao.email
+                      ? cellText('Você', color: AppColors.muted, size: 12.5)
+                      : TextButton(
+                          onPressed: () => _alternar(u),
+                          style: TextButton.styleFrom(foregroundColor: u.ativo ? AppColors.bad : AppColors.ok),
+                          child: Text(u.ativo ? 'Desativar' : 'Reativar'),
+                        ),
+                ],
+            ],
+          ),
         ),
       ),
     );
