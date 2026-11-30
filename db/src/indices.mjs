@@ -1,4 +1,3 @@
-// Cria índices e regras de validação. Rode uma vez depois da primeira importação: node src/indices.mjs
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -20,7 +19,6 @@ const idx = {
   vendas_diario: [{ data: 1 }],
 };
 for (const [c, lista] of Object.entries(idx)) for (const k of lista) await db.collection(c).createIndex(k);
-// índice único de usuarios.emailIdx já é criado pelo script criar-usuario.mjs
 await db.collection('auditoria').createIndex({ quando: -1 });
 console.log('Índices criados.');
 await client.close();

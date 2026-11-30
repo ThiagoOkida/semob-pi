@@ -1,7 +1,3 @@
-// Criptografia de campos pessoais (ex.: código do motorista - LGPD).
-// - cifrar(): AES-256-GCM (confidencialidade + integridade). Formato: base64(iv[12] | tag[16] | texto cifrado)
-// - indice(): HMAC-SHA256 (determinístico) para poder BUSCAR/AGRUPAR por motorista sem guardar o valor em claro.
-// Duas subchaves derivadas (HKDF) da ENCRYPTION_KEY: uma para cifrar, outra para o índice.
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 export function criarCripto(chaveBase64) {

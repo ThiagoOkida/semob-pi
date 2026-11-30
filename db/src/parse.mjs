@@ -1,4 +1,3 @@
-// Leitura dos relatórios Smart Report (HTML, ISO-8859-1, números no formato brasileiro).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -6,7 +5,6 @@ const ENT = { '&nbsp;': ' ', '&gt;': '>', '&lt;': '<', '&amp;': '&', '&quot;': '
 const limpar = (s) =>
   s.replace(/<[^>]+>/g, '').replace(/&nbsp;|&gt;|&lt;|&amp;|&quot;|&#39;/g, (m) => ENT[m]).replace(/\s+/g, ' ').trim();
 
-// "1.050.248" -> 1050248 ; "6889,4" -> 6889.4 ; "" -> null
 export function num(s) {
   if (s == null) return null;
   const t = String(s).replace(/\s/g, '');
@@ -14,12 +12,10 @@ export function num(s) {
   const n = Number(t.replace(/\./g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 }
-// "dd/mm/aaaa" -> Date (UTC 00:00)
 export function dataBR(s) {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s ?? '');
   return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
 }
-// "2026-08-02 14:10:06" -> Date (horário local de Brasília, UTC-3, guardado em UTC)
 export function dataHora(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(s ?? '');
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] + 3, +m[5], +m[6])) : null;
@@ -28,7 +24,6 @@ export const dia = (d) => d.toISOString().slice(0, 10);
 
 export function lerLinhas(caminho) {
   const buf = readFileSync(caminho);
-  // No Smart Report os <th> vêm soltos (fora de <tr>): envolvemos cada sequência em um <tr>.
   const html = buf.toString('latin1').replace(/((?:<th\b[^>]*>[\s\S]*?<\/th>\s*)+)/gi, '<tr>$1</tr>');
   const linhas = [];
   for (const m of html.matchAll(/<tr\b((?:(?!<tr\b)[\s\S])*?)<\/tr>/gi)) {
@@ -41,7 +36,6 @@ export function lerLinhas(caminho) {
 
 const h = (cab, ...nomes) => nomes.every((n) => cab.includes(n));
 
-// Descobre o tipo olhando as COLUNAS (os nomes de arquivo são inconsistentes).
 function tipoDaLinha(c) {
   return h(c, 'Data', 'nrVeiculos', 'nrMaxVeicFx') ? 'resumo_diario'
     : h(c, 'Data', 'manha_p', 'tarde_r') ? 'cumprimento_turno'
@@ -56,7 +50,6 @@ function tipoDaLinha(c) {
     : null;
 }
 
-// Um arquivo pode ter mais de uma tabela (ex.: Saldos). Devolve um segmento por cabeçalho encontrado.
 export function detectar(linhas, titulo) {
   const segs = [];
   linhas.forEach((c, i) => {
@@ -75,10 +68,9 @@ export function detectar(linhas, titulo) {
 
 const hashLinha = (partes) => createHash('sha1').update(partes.join('\u0001')).digest('hex').slice(0, 20);
 
-// Converte as linhas em documentos { colecao, _id, ...campos }. `cripto` cifra os campos pessoais.
 export function converter(linhas, det, cripto) {
   const out = [];
-  const vistos = new Map(); // linhas idênticas dentro do mesmo arquivo recebem sufixo #n
+  const vistos = new Map();
   const idUnico = (base) => {
     const n = (vistos.get(base) ?? 0) + 1;
     vistos.set(base, n);
@@ -88,7 +80,7 @@ export function converter(linhas, det, cripto) {
   const ehTotal = (c) => c.some((x) => /^total|^média|^soma/i.test(x));
 
   for (const c of linhas.slice(det.inicio, det.fim)) {
-    if (ehTotal(c)) continue; // totais são recalculáveis; não armazenamos
+    if (ehTotal(c)) continue;
     const g = (n) => c[idx[n]];
     const data = dataBR(g('Data'));
 
@@ -135,7 +127,7 @@ export function converter(linhas, det, cripto) {
         const mot = g('Motorista');
         out.push({ colecao: 'viagens_excecoes', _id: idUnico(`${det.sub}|${hashLinha(c)}`), tipo: det.sub, data, linha: g('Linha'), atendimento: g('Atendimento'),
           prefixo: g('Prefixo'), atividade: g('Atividade'),
-          motoristaCif: cripto.cifrar(mot), motoristaIdx: cripto.indice(mot), // PESSOAL: nunca em claro
+          motoristaCif: cripto.cifrar(mot), motoristaIdx: cripto.indice(mot),
           sentido: g('Sentido'), tabela: g('Tabela'), statusSaida: g('statusSaida') || null, statusChegada: g('statusChegada') || null,
           inicioProgramado: dataHora(g('inicioProgramado')), inicioRealizado: dataHora(g('inicioRealizado')),
           fimProgramado: dataHora(g('fimProgramado')), fimRealizado: dataHora(g('fimRealizado')), kmProd: num(g('kmProd')) });

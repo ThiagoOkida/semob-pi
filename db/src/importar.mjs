@@ -1,8 +1,3 @@
-// Importador dos relatórios Smart Report -> MongoDB Atlas.
-//   node src/importar.mjs --dry-run          (só lê e conta; não conecta no banco)
-//   node src/importar.mjs                    (importa de verdade)
-//   Opções: --dir <pasta dos relatórios>  --force (reimporta arquivos já importados)
-// Idempotente: usa _id determinístico + upsert, então rodar duas vezes não duplica nada.
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +10,7 @@ const DRY = args.includes('--dry-run');
 const FORCE = args.includes('--force');
 const pasta = resolve(args.includes('--dir') ? args[args.indexOf('--dir') + 1] : join(aqui, '../../../../Dados de Utilização do Transporte Municipal'));
 
-try { process.loadEnvFile(join(aqui, '../.env')); } catch { /* .env opcional se as variáveis já estiverem no ambiente */ }
+try { process.loadEnvFile(join(aqui, '../.env')); } catch {}
 const { MONGODB_URI, MONGODB_DB = 'semob', ENCRYPTION_KEY } = process.env;
 if (!DRY && !MONGODB_URI) { console.error('Faltou MONGODB_URI no db/.env'); process.exit(1); }
 const cripto = criarCripto(ENCRYPTION_KEY);
@@ -27,7 +22,6 @@ function listar(dir) {
   });
 }
 if (!existsSync(pasta)) { console.error(`Pasta não encontrada: ${pasta}\nUse --dir "<caminho>"`); process.exit(1); }
-// Quinzenal primeiro, Mensal depois: o mensal (mais completo/recente) prevalece nos dias repetidos.
 const arquivos = listar(pasta).sort((a, b) => (/Quinzenal/i.test(b) - /Quinzenal/i.test(a)) || a.localeCompare(b));
 console.log(`${DRY ? '[SIMULAÇÃO] ' : ''}${arquivos.length} arquivos em ${pasta}\n`);
 
@@ -62,7 +56,6 @@ for (const caminho of arquivos) {
     const LOTE = 500;
     for (let i = 0; i < v.length; i += LOTE) {
       const ops = v.slice(i, i + LOTE).map(({ colecao, ...doc }) => ({ replaceOne: { filter: { _id: doc._id }, replacement: doc, upsert: true } }));
-      // A conexão pode cair (EPIPE, timeout) em gravações longas: tenta de novo. É seguro, pois o upsert é idempotente.
       for (let tentativa = 1; ; tentativa++) {
         try { await db.collection(c).bulkWrite(ops, { ordered: false }); break; }
         catch (e) {
